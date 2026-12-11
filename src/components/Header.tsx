@@ -37,7 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           onClick={() => handleMobileNav(() => onNavigate('home'))}
-          className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#F1EFE5] hover:text-[#C1A16B] transition-colors whitespace-nowrap shrink-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#527B62] cursor-pointer"
+          className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#F1EFE5] hover:text-[#C1A16B] transition-colors whitespace-nowrap shrink-0 text-left min-h-[44px] inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#527B62] cursor-pointer"
         >
           Dove stiamo andando
         </button>
@@ -55,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#527B62] cursor-pointer ${
+                className={`relative py-2.5 min-h-[44px] inline-flex items-center text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#527B62] cursor-pointer ${
                   isActive
                     ? 'text-[#F1EFE5]'
                     : 'text-[#A7B9AE] hover:text-[#F1EFE5]'
@@ -65,7 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-0.5 h-[2px] bg-[#C1A16B]"
+                    className="absolute inset-x-0 bottom-1 h-[2px] bg-[#C1A16B]"
                   />
                 )}
               </button>
@@ -78,7 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onJumpToNotes}
-            className="hidden md:inline-flex px-4 py-2 text-xs font-medium text-[#F1EFE5] bg-[#10291F] border border-[#1D4936] rounded-md hover:border-[#527B62] hover:bg-[#1D4936]/55 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62] cursor-pointer"
+            className="hidden md:inline-flex items-center min-h-[44px] px-4 py-2 text-xs font-medium text-[#F1EFE5] bg-[#10291F] border border-[#1D4936] rounded-md hover:border-[#527B62] hover:bg-[#1D4936]/55 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62] cursor-pointer"
           >
             Spunti brevi
           </button>
@@ -88,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? 'Chiudi menu' : 'Apri menu'}
-            className="md:hidden p-2 rounded-md text-[#C6D3CB] hover:text-[#F1EFE5] hover:bg-[#10291F] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
+            className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-[#C6D3CB] hover:text-[#F1EFE5] hover:bg-[#10291F] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
           >
             {mobileMenuOpen ? (
               <X className="w-5 h-5" aria-hidden="true" />
@@ -110,7 +110,8 @@ export const Header: React.FC<HeaderProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleMobileNav(() => onNavigate(item.id))}
-                  className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] flex items-center rounded-lg text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62] ${
                     isActive
                       ? 'bg-[#1D4936] text-[#C1A16B]'
                       : 'text-[#E3E1D4] hover:bg-[#1D4936]/50'
@@ -123,7 +124,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => handleMobileNav(onJumpToNotes)}
-              className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#E3E1D4] hover:bg-[#1D4936]/50 transition-colors cursor-pointer"
+              className="w-full text-left px-3 py-2.5 min-h-[44px] flex items-center rounded-lg text-sm font-medium text-[#E3E1D4] hover:bg-[#1D4936]/50 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
             >
               Spunti e appunti brevi
             </button>
@@ -142,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onClick={() =>
                       handleMobileNav(() => onSelectCategory(category))
                     }
-                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-[#E3E1D4] hover:bg-[#1D4936]/50 flex items-center gap-2.5 cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 min-h-[44px] rounded-lg text-xs font-medium text-[#E3E1D4] hover:bg-[#1D4936]/50 flex items-center gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
                   >
                     <span
                       className="w-2 h-2 rounded-xs shrink-0"

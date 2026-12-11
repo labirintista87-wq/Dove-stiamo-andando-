@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import {
   ARTICLES,
+  getSortedArticles,
   QuickNote,
   ReaderThought,
   ThemeCategory,
@@ -16,28 +17,29 @@ import {
   ShareSource,
   SocialShareStudioModal,
 } from './components/SocialShareStudioModal';
+import { AppRoute, buildHashUrl, parseHashUrl } from './lib/routing';
+import { loadValidatedSavedIds, persistSavedIds } from './lib/storage';
 
 const SAVED_STORAGE_KEY = 'dsa_saved_articles_v1';
 const THOUGHTS_STORAGE_KEY = 'dsa_reader_thoughts_v1';
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>('home');
-  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(
-    null
+  const orderedArticles = useMemo(() => getSortedArticles(ARTICLES), []);
+  const validArticleIds = useMemo(
+    () => new Set(orderedArticles.map((article) => article.id)),
+    [orderedArticles]
   );
-  const [archiveThemeFilter, setArchiveThemeFilter] = useState<
-    ThemeCategory | 'Tutti'
-  >('Tutti');
+
+  const [route, setRoute] = useState<AppRoute>(() =>
+    parseHashUrl(window.location.hash)
+  );
+  const inAppHistoryRef = useRef(0);
+
   const [shareSource, setShareSource] = useState<ShareSource | null>(null);
 
-  const [savedIds, setSavedIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(SAVED_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [savedIds, setSavedIds] = useState<string[]>(() =>
+    loadValidatedSavedIds(SAVED_STORAGE_KEY, validArticleIds)
+  );
 
   const [thoughtsByArticle, setThoughtsByArticle] = useState<
     Record<string, ReaderThought[]>
@@ -51,12 +53,8 @@ export default function App() {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(savedIds));
-    } catch {
-      // Ignore storage quota errors cleanly
-    }
-  }, [savedIds]);
+    persistSavedIds(SAVED_STORAGE_KEY, savedIds, validArticleIds);
+  }, [savedIds, validArticleIds]);
 
   useEffect(() => {
     try {
@@ -69,43 +67,110 @@ export default function App() {
     }
   }, [thoughtsByArticle]);
 
+  useEffect(() => {
+    const syncFromUrl = () => {
+      setRoute(parseHashUrl(window.location.hash));
+    };
+
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('hashchange', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('hashchange', syncFromUrl);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (route.type === 'home' && route.jumpToNotes) {
+      const timer = window.setTimeout(() => {
+        const el = document.getElementById('spunti-brevi');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
+  }, [route]);
+
+  const navigateTo = useCallback(
+    (nextRoute: AppRoute, options?: { replace?: boolean }) => {
+      const targetHash = buildHashUrl(nextRoute);
+      if (window.location.hash !== targetHash) {
+        if (options?.replace) {
+          window.history.replaceState(null, '', targetHash);
+        } else {
+          inAppHistoryRef.current += 1;
+          window.history.pushState(null, '', targetHash);
+        }
+      }
+      setRoute(nextRoute);
+    },
+    []
+  );
+
   const handleNavigate = (section: NavSection) => {
-    setSelectedArticleId(null);
-    setActiveSection(section);
-    if (section === 'articoli') {
-      setArchiveThemeFilter('Tutti');
+    if (section === 'home') {
+      navigateTo({ type: 'home', theme: 'Tutti' });
+    } else if (section === 'articoli') {
+      navigateTo({ type: 'articoli', theme: 'Tutti', query: '' });
+    } else {
+      navigateTo({ type: 'chi-scrive' });
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleJumpToNotes = () => {
-    setSelectedArticleId(null);
-    setActiveSection('home');
-    setTimeout(() => {
-      const el = document.getElementById('spunti-brevi');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth' });
-      }
-    }, 60);
+    navigateTo({ type: 'home', theme: 'Tutti', jumpToNotes: true });
+  };
+
+  const handleSelectHomeTheme = (theme: ThemeCategory | 'Tutti') => {
+    navigateTo({ type: 'home', theme });
   };
 
   const handleSelectArticle = (articleId: string) => {
-    setSelectedArticleId(articleId);
+    const target = orderedArticles.find((a) => a.id === articleId);
+    if (!target) return;
+    navigateTo({ type: 'articolo', slug: target.slug });
   };
 
   const handleViewAllArticles = (theme?: ThemeCategory) => {
-    setSelectedArticleId(null);
-    setArchiveThemeFilter(theme || 'Tutti');
-    setActiveSection('articoli');
+    navigateTo({
+      type: 'articoli',
+      theme: theme || 'Tutti',
+      query: '',
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleToggleSave = (articleId: string) => {
-    setSavedIds((prev) =>
-      prev.includes(articleId)
-        ? prev.filter((id) => id !== articleId)
-        : [...prev, articleId]
+  const handleArchiveStateChange = (
+    theme: ThemeCategory | 'Tutti' | 'Salvati',
+    query: string,
+    replaceUrl = false
+  ) => {
+    navigateTo(
+      { type: 'articoli', theme, query },
+      { replace: replaceUrl }
     );
+  };
+
+  const handleBackFromArticle = () => {
+    if (inAppHistoryRef.current > 0) {
+      inAppHistoryRef.current = Math.max(0, inAppHistoryRef.current - 1);
+      window.history.back();
+      return;
+    }
+    navigateTo({ type: 'home', theme: 'Tutti' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleToggleSave = (articleId: string) => {
+    if (!validArticleIds.has(articleId)) return;
+    setSavedIds((prev) => {
+      const sanitized = prev.filter((id) => validArticleIds.has(id));
+      return sanitized.includes(articleId)
+        ? sanitized.filter((id) => id !== articleId)
+        : [...sanitized, articleId];
+    });
   };
 
   const handleAddThought = (
@@ -128,9 +193,19 @@ export default function App() {
     }));
   };
 
-  const activeArticle = selectedArticleId
-    ? ARTICLES.find((a) => a.id === selectedArticleId) || null
-    : null;
+  const activeArticle =
+    route.type === 'articolo'
+      ? orderedArticles.find(
+          (a) => a.slug === route.slug || a.id === route.slug
+        ) || null
+      : null;
+
+  const activeSection: NavSection =
+    route.type === 'articoli'
+      ? 'articoli'
+      : route.type === 'chi-scrive'
+      ? 'chi-scrive'
+      : 'home';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -146,39 +221,40 @@ export default function App() {
           {activeArticle ? (
             <ArticleReaderView
               article={activeArticle}
-              allArticles={ARTICLES}
+              allArticles={orderedArticles}
               isSaved={savedIds.includes(activeArticle.id)}
               onToggleSave={handleToggleSave}
               onShareArticle={(article) =>
                 setShareSource({ type: 'article', article })
               }
-              onBack={() => {
-                setSelectedArticleId(null);
-                window.scrollTo({ top: 0, behavior: 'auto' });
-              }}
+              onBack={handleBackFromArticle}
               onSelectArticle={handleSelectArticle}
               customThoughts={thoughtsByArticle[activeArticle.id] || []}
               onAddThought={handleAddThought}
             />
-          ) : activeSection === 'home' ? (
-            <HomeView
-              articles={ARTICLES}
+          ) : route.type === 'articoli' ? (
+            <ArticlesView
+              articles={orderedArticles}
               savedIds={savedIds}
+              initialTheme={route.theme}
+              initialQuery={route.query}
+              onFilterChange={handleArchiveStateChange}
+              onSelectArticle={handleSelectArticle}
+            />
+          ) : route.type === 'chi-scrive' ? (
+            <AboutView />
+          ) : (
+            <HomeView
+              articles={orderedArticles}
+              savedIds={savedIds}
+              selectedTheme={route.type === 'home' ? route.theme : 'Tutti'}
+              onSelectTheme={handleSelectHomeTheme}
               onSelectArticle={handleSelectArticle}
               onViewAllArticles={handleViewAllArticles}
               onShareNote={(note: QuickNote) =>
                 setShareSource({ type: 'note', note })
               }
             />
-          ) : activeSection === 'articoli' ? (
-            <ArticlesView
-              articles={ARTICLES}
-              savedIds={savedIds}
-              initialTheme={archiveThemeFilter}
-              onSelectArticle={handleSelectArticle}
-            />
-          ) : (
-            <AboutView />
           )}
         </main>
 

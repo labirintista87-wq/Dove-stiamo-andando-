@@ -18,11 +18,11 @@ const ThemeIcon: React.FC<{ theme: ThemeCategory; className?: string }> = ({
   switch (theme) {
     case 'Spazio e universo':
       return <Globe2 className={className} aria-hidden="true" />;
-    case 'Natura ed evoluzione':
+    case 'Natura e evoluzione':
       return <Leaf className={className} aria-hidden="true" />;
-    case 'AI e robotica':
+    case 'IA e robotica':
       return <Cpu className={className} aria-hidden="true" />;
-    case 'Scienza e scoperte':
+    case 'Scienza e scoperta':
       return <Microscope className={className} aria-hidden="true" />;
     case 'Tecnologia e innovazione':
       return <Sparkles className={className} aria-hidden="true" />;

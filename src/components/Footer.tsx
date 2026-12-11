@@ -30,8 +30,8 @@ export const Footer: React.FC<FooterProps> = ({
               {SITE_META.subtitle}
             </p>
             <p className="text-xs text-[#89A193] leading-relaxed max-w-sm pt-1">
-              Pubblicazione editoriale indipendente curata da Chiara Ferri.
-              Ricerca, osservazione e scrittura lenta.
+              Progetto editoriale indipendente dedicato a scienza, tecnologia,
+              spazio, intelligenza artificiale e natura.
             </p>
           </div>
 
@@ -105,8 +105,8 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         <div className="mt-12 pt-6 border-t border-[#10291F] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#89A193]">
-          <p>© 2026 Dove stiamo andando — Scienza, natura, spazio e futuro</p>
-          <p>Aggiornato nel dicembre 2026</p>
+          <p>Dove stiamo andando — IA, scienza, tecnologia, spazio e natura</p>
+          <p>Struttura editoriale</p>
         </div>
       </div>
     </footer>

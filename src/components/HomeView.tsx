@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
   Bookmark,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Share2,
 } from 'lucide-react';
@@ -11,6 +12,8 @@ import {
   Article,
   CATEGORY_CONFIG,
   CATEGORY_ORDER,
+  getArticleDisplayMeta,
+  getNoteDisplayMeta,
   QUICK_NOTES,
   QuickNote,
   SITE_META,
@@ -21,6 +24,8 @@ import { ArticleMedia } from './ArticleMedia';
 interface HomeViewProps {
   articles: Article[];
   savedIds: string[];
+  selectedTheme?: 'Tutti' | ThemeCategory;
+  onSelectTheme?: (theme: 'Tutti' | ThemeCategory) => void;
   onSelectArticle: (articleId: string) => void;
   onViewAllArticles: (theme?: ThemeCategory) => void;
   onShareNote: (note: QuickNote) => void;
@@ -29,17 +34,60 @@ interface HomeViewProps {
 export const HomeView: React.FC<HomeViewProps> = ({
   articles,
   savedIds,
+  selectedTheme: controlledTheme,
+  onSelectTheme,
   onSelectArticle,
   onViewAllArticles,
   onShareNote,
 }) => {
-  const [selectedTheme, setSelectedTheme] = useState<'Tutti' | ThemeCategory>(
+  const [internalTheme, setInternalTheme] = useState<'Tutti' | ThemeCategory>(
     'Tutti'
   );
+  const selectedTheme = controlledTheme ?? internalTheme;
+  const setSelectedTheme = (theme: 'Tutti' | ThemeCategory) => {
+    setInternalTheme(theme);
+    onSelectTheme?.(theme);
+  };
+
   const [expandedNoteId, setExpandedNoteId] = useState<string | null>(
     QUICK_NOTES[0].id
   );
   const [heroImgError, setHeroImgError] = useState(false);
+
+  const tablistRef = useRef<HTMLDivElement | null>(null);
+  const tabButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [scrollEdges, setScrollEdges] = useState({ left: false, right: false });
+
+  const allCategoryTabs: ('Tutti' | ThemeCategory)[] = [
+    'Tutti',
+    ...CATEGORY_ORDER,
+  ];
+
+  const updateScrollEdges = useCallback(() => {
+    const el = tablistRef.current;
+    if (!el) return;
+    const hasOverflow = el.scrollWidth > el.clientWidth + 2;
+    setScrollEdges({
+      left: hasOverflow && el.scrollLeft > 4,
+      right: hasOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    updateScrollEdges();
+    window.addEventListener('resize', updateScrollEdges);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && tablistRef.current) {
+      observer = new ResizeObserver(updateScrollEdges);
+      observer.observe(tablistRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', updateScrollEdges);
+      observer?.disconnect();
+    };
+  }, [updateScrollEdges]);
 
   const featuredArticle = articles.find((a) => a.featured) || articles[0];
   const catalogArticles = articles.filter((a) => a.id !== featuredArticle.id);
@@ -64,6 +112,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
     }
   };
 
+  const handleCategoryTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number
+  ) => {
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % allCategoryTabs.length;
+    } else if (e.key === 'ArrowLeft') {
+      nextIndex =
+        (currentIndex - 1 + allCategoryTabs.length) % allCategoryTabs.length;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = allCategoryTabs.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTheme = allCategoryTabs[nextIndex];
+    const nextButton = tabButtonRefs.current[nextIndex];
+    handleSelectCategoryTab(nextTheme, nextButton);
+    nextButton?.focus();
+  };
+
   /* Scrolling Articles Cards — Avorio (#F1EFE5) background with dark text and green details */
   const renderCompactArticleCard = (article: Article, index: number) => {
     const isSaved = savedIds.includes(article.id);
@@ -83,15 +155,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
       >
         <div aria-hidden="true" className="h-[3px] w-full bg-[#1D4936]" />
 
-        <button
-          type="button"
-          onClick={() => onSelectArticle(article.id)}
-          className="text-left flex flex-col flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4936] cursor-pointer"
-        >
+        <div className="flex flex-col flex-1">
           <div className="aspect-[16/10] w-full overflow-hidden bg-[#E5E2D4]">
             <ArticleMedia
               src={article.image}
-              alt={article.title}
+              alt=""
               title={article.title}
               theme={article.theme}
               plateVariant={article.plateVariant}
@@ -113,7 +181,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
 
               <h3 className="font-serif text-lg sm:text-[1.15rem] font-medium text-[#091A14] leading-snug headline-balance group-hover:text-[#1D4936] transition-colors">
-                {article.title}
+                <button
+                  type="button"
+                  onClick={() => onSelectArticle(article.id)}
+                  className="text-left cursor-pointer focus-visible:outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#1D4936]"
+                >
+                  {article.title}
+                </button>
               </h3>
 
               <p className="text-[13px] text-[#263B31] leading-relaxed line-clamp-2">
@@ -129,19 +203,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     Salvato
                   </span>
                 ) : (
-                  article.date
+                  getArticleDisplayMeta(article)
                 )}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#1D4936] font-semibold shrink-0">
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center gap-1.5 text-[#1D4936] font-semibold shrink-0"
+              >
                 <span>Leggi</span>
-                <ArrowRight
-                  className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
               </span>
             </div>
           </div>
-        </button>
+        </div>
       </motion.article>
     );
   };
@@ -157,16 +231,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
           className="relative z-20 h-[3px] w-full bg-gradient-to-r from-[#527B62] via-[#C1A16B] to-[#1D4936]"
         />
 
-        <button
-          type="button"
-          onClick={() => onSelectArticle(article.id)}
-          className="relative block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1EFE5]"
-        >
+        <div className="relative block w-full">
           {/* Full-bleed background photography */}
-          <div className="absolute inset-0 overflow-hidden bg-[#091A14]">
+          <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[#091A14]">
             <ArticleMedia
               src={article.image}
-              alt={article.title}
+              alt=""
               title={article.title}
               theme={article.theme}
               plateVariant={article.plateVariant}
@@ -201,7 +271,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 {article.theme}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{article.date}</span>
+              <span className="tabular-nums">{getArticleDisplayMeta(article)}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">{article.readingTime}</span>
               {isSaved && (
@@ -217,7 +287,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
             <div className="max-w-2xl space-y-3.5 my-auto">
               <h3 className="font-serif text-2xl sm:text-3xl lg:text-[2.25rem] font-medium text-[#F1EFE5] leading-[1.15] headline-balance group-hover:text-[#FFFFFF] transition-colors">
-                {article.title}
+                <button
+                  type="button"
+                  onClick={() => onSelectArticle(article.id)}
+                  className="text-left cursor-pointer focus-visible:outline-none after:absolute after:inset-0 after:z-20 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#F1EFE5]"
+                >
+                  {article.title}
+                </button>
               </h3>
 
               <p className="text-sm sm:text-base text-[#E3E1D4] leading-relaxed max-w-xl">
@@ -230,17 +306,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
 
             <div className="max-w-2xl pt-4 border-t border-[#527B62]/35 flex flex-wrap items-center justify-between gap-4">
-              <span className="text-xs text-[#B7C7BE]">Di {article.author}</span>
-              <span className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#091A14] bg-[#F1EFE5] rounded-md group-hover:bg-[#FFFFFF] transition-colors whitespace-nowrap shrink-0">
+              <span className="text-xs text-[#B7C7BE]">
+                {article.author
+                  ? `Di ${article.author}`
+                  : 'Contenuto dimostrativo'}
+              </span>
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] text-sm font-medium text-[#091A14] bg-[#F1EFE5] rounded-md group-hover:bg-[#FFFFFF] transition-colors whitespace-nowrap shrink-0"
+              >
                 <span>Leggi l’articolo</span>
-                <ArrowRight
-                  className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
               </span>
             </div>
           </div>
-        </button>
+        </div>
       </article>
     );
   };
@@ -294,55 +374,102 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </p>
 
         {/* Horizontal scroll strip on mobile, compact centered bar on desktop */}
-        <div className="lg:flex lg:justify-center">
-          <div
-            role="tablist"
-            aria-label="Categorie del portale"
-            className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x snap-x snap-mandatory py-1 lg:w-fit lg:overflow-visible lg:p-1.5 lg:bg-[#10291F] lg:border lg:border-[#1D4936] lg:rounded-xl"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedTheme === 'Tutti'}
-              onClick={(e) => handleSelectCategoryTab('Tutti', e.currentTarget)}
-              className={`inline-flex items-center justify-center px-3 py-1.5 min-h-[38px] lg:min-h-0 text-xs font-medium rounded-lg border transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27AEB4] ${
-                selectedTheme === 'Tutti'
-                  ? 'bg-[#F3EFE6] border-[#F3EFE6] text-[#171B20] font-semibold'
-                  : 'bg-[#222830] lg:bg-[#2A313B]/60 border-[#303943] text-[#E7E4DC] hover:bg-[#303943] hover:text-[#F8F7F2]'
-              }`}
+        <div className="space-y-1.5">
+          <div className="relative lg:flex lg:justify-center">
+            {scrollEdges.left && (
+              <div
+                aria-hidden="true"
+                className="lg:hidden pointer-events-none absolute inset-y-0 -left-4 w-8 z-10 bg-gradient-to-r from-[#091A14] via-[#091A14]/85 to-transparent"
+              />
+            )}
+
+            {scrollEdges.right && (
+              <div
+                aria-hidden="true"
+                className="lg:hidden pointer-events-none absolute inset-y-0 -right-4 w-12 z-10 bg-gradient-to-l from-[#091A14] via-[#091A14]/90 to-transparent flex items-center justify-end pr-1"
+              >
+                <span className="w-6 h-6 rounded-full bg-[#10291F]/95 border border-[#1D4936] flex items-center justify-center text-[#C1A16B] shadow-sm">
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            )}
+
+            <div
+              ref={tablistRef}
+              role="tablist"
+              aria-label="Categorie del portale"
+              onScroll={updateScrollEdges}
+              className="-mx-4 px-4 pr-12 sm:mx-0 sm:px-0 sm:pr-10 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x snap-x snap-mandatory py-1 lg:w-fit lg:overflow-visible lg:p-1.5 lg:bg-[#10291F] lg:border lg:border-[#1D4936] lg:rounded-xl"
             >
-              Tutte
-            </button>
+              <button
+                ref={(el) => {
+                  tabButtonRefs.current[0] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={selectedTheme === 'Tutti'}
+                tabIndex={selectedTheme === 'Tutti' ? 0 : -1}
+                onKeyDown={(e) => handleCategoryTabKeyDown(e, 0)}
+                onClick={(e) => handleSelectCategoryTab('Tutti', e.currentTarget)}
+                className={`inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] text-xs font-medium rounded-lg border transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27AEB4] ${
+                  selectedTheme === 'Tutti'
+                    ? 'bg-[#F3EFE6] border-[#F3EFE6] text-[#171B20] font-semibold'
+                    : 'bg-[#222830] lg:bg-[#2A313B]/60 border-[#303943] text-[#E7E4DC] hover:bg-[#303943] hover:text-[#F8F7F2]'
+                }`}
+              >
+                Tutte
+              </button>
 
-            {CATEGORY_ORDER.map((category) => {
-              const style = CATEGORY_CONFIG[category];
-              const isSelected = selectedTheme === category;
-              const selectedTextColor =
-                category === 'Spazio e universo' ? '#F8F7F2' : '#171B20';
+              {CATEGORY_ORDER.map((category, idx) => {
+                const tabIndexPosition = idx + 1;
+                const style = CATEGORY_CONFIG[category];
+                const isSelected = selectedTheme === category;
+                const activeBackgroundColor =
+                  category === 'Spazio e universo' ? '#34659E' : style.hex;
+                const selectedTextColor =
+                  category === 'Spazio e universo' ? '#F8F7F2' : '#171B20';
 
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={(e) => handleSelectCategoryTab(category, e.currentTarget)}
-                  style={{
-                    backgroundColor: isSelected ? style.hex : `${style.hex}33`,
-                    borderColor: isSelected ? '#F8F7F2' : `${style.hex}99`,
-                    color: isSelected ? selectedTextColor : '#F8F7F2',
-                  }}
-                  className={`inline-flex items-center justify-center px-3 py-1.5 min-h-[38px] lg:min-h-0 text-xs rounded-lg border transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F7F2] ${
-                    isSelected
-                      ? 'font-semibold shadow-sm'
-                      : 'font-medium hover:brightness-110'
-                  }`}
-                >
-                  {category}
-                </button>
-              );
-            })}
+                return (
+                  <button
+                    key={category}
+                    ref={(el) => {
+                      tabButtonRefs.current[tabIndexPosition] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    tabIndex={isSelected ? 0 : -1}
+                    onKeyDown={(e) =>
+                      handleCategoryTabKeyDown(e, tabIndexPosition)
+                    }
+                    onClick={(e) =>
+                      handleSelectCategoryTab(category, e.currentTarget)
+                    }
+                    style={{
+                      backgroundColor: isSelected
+                        ? activeBackgroundColor
+                        : `${style.hex}33`,
+                      borderColor: isSelected ? '#F8F7F2' : `${style.hex}99`,
+                      color: isSelected ? selectedTextColor : '#F8F7F2',
+                    }}
+                    className={`inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] text-xs rounded-lg border transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F7F2] ${
+                      isSelected
+                        ? 'font-semibold shadow-sm'
+                        : 'font-medium hover:brightness-110'
+                    }`}
+                  >
+                    {category}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {(scrollEdges.left || scrollEdges.right) && (
+            <p className="lg:hidden text-[11px] text-[#89A193] text-center">
+              Scorri orizzontalmente per vedere tutte le categorie
+            </p>
+          )}
         </div>
       </section>
 
@@ -395,7 +522,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => onViewAllArticles()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C1A16B] hover:text-[#F1EFE5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -mx-2 text-xs font-medium text-[#C1A16B] hover:text-[#F1EFE5] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62] rounded-md"
               >
                 <span>Vedi tutti ({articles.length})</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -443,14 +570,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => onViewAllArticles(selectedTheme)}
-                className="text-xs font-medium text-[#C1A16B] hover:text-[#F1EFE5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-2 -mx-2 inline-flex items-center text-xs font-medium text-[#C1A16B] hover:text-[#F1EFE5] transition-colors whitespace-nowrap shrink-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
               >
                 Apri in Archivio →
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedTheme('Tutti')}
-                className="px-3 py-1.5 text-xs font-medium text-[#F1EFE5] bg-[#10291F] border border-[#1D4936] rounded-md hover:border-[#527B62] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 text-xs font-medium text-[#F1EFE5] bg-[#10291F] border border-[#1D4936] rounded-md hover:border-[#527B62] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
               >
                 Mostra tutte
               </button>
@@ -477,7 +604,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedTheme('Tutti')}
-                  className="px-4 py-2 text-xs font-medium text-[#091A14] bg-[#F1EFE5] rounded-md hover:bg-[#FFFFFF] transition-colors cursor-pointer"
+                  className="min-h-[44px] px-4 py-2.5 text-xs font-medium text-[#091A14] bg-[#F1EFE5] rounded-md hover:bg-[#FFFFFF] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1EFE5]"
                 >
                   Mostra tutti gli articoli
                 </button>
@@ -537,7 +664,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           {note.theme}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{note.date}</span>
+                        <span className="tabular-nums">{getNoteDisplayMeta(note)}</span>
                       </div>
 
                       <h3 className="font-serif text-lg sm:text-[1.15rem] font-medium text-[#F1EFE5] leading-snug">
@@ -555,10 +682,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       aria-expanded={isOpen}
                       aria-label={
                         isOpen
-                          ? 'Chiudi dettaglio appunto'
-                          : 'Espandi dettaglio appunto'
+                          ? `Chiudi dettaglio appunto: ${note.title}`
+                          : `Espandi dettaglio appunto: ${note.title}`
                       }
-                      className="mt-1 p-2 rounded-md text-[#A7B9AE] hover:text-[#F1EFE5] hover:bg-[#1D4936] transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-[#A7B9AE] hover:text-[#F1EFE5] hover:bg-[#1D4936] transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
                     >
                       {isOpen ? (
                         <ChevronUp className="w-4 h-4" aria-hidden="true" />
@@ -580,7 +707,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onShareNote(note)}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C1A16B] hover:text-[#F1EFE5] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -mx-2 text-xs font-medium text-[#C1A16B] hover:text-[#F1EFE5] transition-colors cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
                         >
                           <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Crea scheda social</span>

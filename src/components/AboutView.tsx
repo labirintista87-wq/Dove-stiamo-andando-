@@ -25,13 +25,13 @@ export const AboutView: React.FC = () => {
         <div className="lg:col-span-6 flex flex-col justify-between space-y-6">
           <div className="space-y-4">
             <p className="text-xs font-medium text-[#C1A16B]">
-              Chi cura questo portale
+              {ABOUT_CONTENT.sectionKicker}
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-[#F1EFE5] leading-tight headline-balance">
-              {ABOUT_CONTENT.curatorName}
+              {ABOUT_CONTENT.projectTitle}
             </h1>
             <p className="text-sm font-medium text-[#8CB89C]">
-              {ABOUT_CONTENT.curatorRole}
+              {ABOUT_CONTENT.roleLabel}
             </p>
             <p className="font-serif text-lg text-[#E3E1D4] leading-relaxed pt-2">
               {ABOUT_CONTENT.intro}
@@ -50,8 +50,8 @@ export const AboutView: React.FC = () => {
             <ArticleMedia
               src={ABOUT_CONTENT.image}
               alt={ABOUT_CONTENT.imageCaption}
-              title={ABOUT_CONTENT.curatorName}
-              theme="Natura ed evoluzione"
+              title={ABOUT_CONTENT.projectTitle}
+              theme="Natura e evoluzione"
               className="lg:h-full object-cover"
             />
           </div>
@@ -121,7 +121,7 @@ export const AboutView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSubmitted(false)}
-                  className="text-xs font-medium text-[#C1A16B] underline underline-offset-4 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center text-xs font-medium text-[#C1A16B] underline underline-offset-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62] rounded-sm"
                 >
                   Scrivi un altro suggerimento
                 </button>
@@ -142,7 +142,7 @@ export const AboutView: React.FC = () => {
                       value={senderName}
                       onChange={(e) => setSenderName(e.target.value)}
                       placeholder="Il tuo nome"
-                      className="w-full px-3.5 py-2 text-sm bg-[#091A14] border border-[#1D4936] rounded-md text-[#F1EFE5] placeholder:text-[#6D8578] focus:outline-none focus:border-[#527B62]"
+                      className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-[#091A14] border border-[#1D4936] rounded-md text-[#F1EFE5] placeholder:text-[#6D8578] focus:outline-none focus:border-[#527B62]"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -158,7 +158,7 @@ export const AboutView: React.FC = () => {
                       value={topic}
                       onChange={(e) => setTopic(e.target.value)}
                       placeholder="Es. Spazio, Natura, AI, Scienza"
-                      className="w-full px-3.5 py-2 text-sm bg-[#091A14] border border-[#1D4936] rounded-md text-[#F1EFE5] placeholder:text-[#6D8578] focus:outline-none focus:border-[#527B62]"
+                      className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-[#091A14] border border-[#1D4936] rounded-md text-[#F1EFE5] placeholder:text-[#6D8578] focus:outline-none focus:border-[#527B62]"
                     />
                   </div>
                 </div>
@@ -183,7 +183,7 @@ export const AboutView: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#091A14] bg-[#F1EFE5] rounded-md hover:bg-[#FFFFFF] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1EFE5]"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-medium text-[#091A14] bg-[#F1EFE5] rounded-md hover:bg-[#FFFFFF] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1EFE5]"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Invia spunto</span>

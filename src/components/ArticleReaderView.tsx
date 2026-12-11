@@ -4,11 +4,18 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
+  ExternalLink,
   MessageSquare,
   Send,
   Share2,
 } from 'lucide-react';
-import { Article, ReaderThought } from '../data/content';
+import {
+  Article,
+  getArticleDisplayMeta,
+  isValidExternalSourceUrl,
+  ReaderThought,
+  SOURCE_TYPE_LABELS,
+} from '../data/content';
 import { ArticleMedia } from './ArticleMedia';
 
 interface ArticleReaderViewProps {
@@ -80,6 +87,10 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
     ...customThoughts,
   ];
 
+  const validSources = (article.sources || []).filter((source) =>
+    isValidExternalSourceUrl(source.url)
+  );
+
   const handleThoughtSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!thoughtText.trim()) return;
@@ -116,21 +127,21 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
         className="pt-8 sm:pt-10 max-w-4xl mx-auto"
       >
         {/* Top Navigation & Actions on Deep Night Green */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-6">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#C6D3CB] hover:text-[#F1EFE5] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#527B62]"
+            className="inline-flex items-center gap-2 min-h-[44px] pr-2 text-sm font-medium text-[#C6D3CB] hover:text-[#F1EFE5] transition-colors cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#527B62]"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Torna al portale</span>
           </button>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => onShareArticle(article)}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium rounded-md border border-[#1D4936] bg-[#10291F] text-[#E3E1D4] hover:border-[#527B62] hover:text-[#F1EFE5] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
+              className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 text-xs font-medium rounded-md border border-[#1D4936] bg-[#10291F] text-[#E3E1D4] hover:border-[#527B62] hover:text-[#F1EFE5] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62]"
             >
               <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Scheda social</span>
@@ -140,7 +151,8 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
               type="button"
               onClick={() => onToggleSave(article.id)}
               aria-pressed={isSaved}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62] ${
+              title="Salvataggio locale su questo browser e dispositivo"
+              className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 text-xs font-medium rounded-md border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#527B62] ${
                 isSaved
                   ? 'bg-[#F1EFE5] text-[#091A14] border-[#F1EFE5]'
                   : 'bg-[#10291F] text-[#E3E1D4] border-[#1D4936] hover:border-[#527B62] hover:text-[#F1EFE5]'
@@ -150,10 +162,16 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
                 className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`}
                 aria-hidden="true"
               />
-              <span>{isSaved ? 'Salvato nei preferiti' : 'Salva articolo'}</span>
+              <span>{isSaved ? 'Salvato in locale' : 'Salva articolo'}</span>
             </button>
           </div>
         </div>
+
+        {isSaved && (
+          <p className="pb-4 text-right text-xs text-[#A7B9AE]">
+            I salvataggi sono locali e disponibili solo su questo browser e dispositivo.
+          </p>
+        )}
 
         {/* Dedicated Ivory Reading Surface (#F1EFE5) with Dark Text & Green Details */}
         <div
@@ -163,7 +181,7 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
           {/* Dark emerald signature stripe */}
           <div aria-hidden="true" className="h-1 w-full bg-[#1D4936]" />
 
-          <div className="px-5 py-8 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
+          <div className="px-4 py-7 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
             {/* Article Header */}
             <header className="max-w-3xl mx-auto space-y-5 pb-8 border-b border-[#D6D2C2]">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[#42594C]">
@@ -175,11 +193,23 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
                   {article.theme}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{article.date}</span>
+                <span className="tabular-nums">{getArticleDisplayMeta(article)}</span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{article.readingTime}</span>
-                <span aria-hidden="true">·</span>
-                <span>Di {article.author}</span>
+                {article.author && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>Di {article.author}</span>
+                  </>
+                )}
+                {article.editorialStatus === 'demo' && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-medium text-[#1D4936]">
+                      Bozza dimostrativa provvisoria
+                    </span>
+                  </>
+                )}
               </div>
 
               <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-medium text-[#091A14] leading-[1.15] headline-balance">
@@ -222,7 +252,7 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
                     return (
                       <p
                         key={pIndex}
-                        className={`text-[17px] text-[#10291F] leading-[1.85] ${
+                        className={`text-base sm:text-[17px] text-[#10291F] leading-[1.8] sm:leading-[1.85] ${
                           isOpening ? 'editorial-dropcap' : ''
                         }`}
                       >
@@ -241,6 +271,60 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
                 </section>
               ))}
             </div>
+
+            {/* Fonti e riferimenti verificabili — visibile solo se presenti fonti reali */}
+            {validSources.length > 0 && (
+              <section
+                aria-labelledby="sources-heading"
+                className="max-w-[66ch] mx-auto mt-12 pt-8 border-t border-[#D6D2C2] space-y-4"
+              >
+                <h2
+                  id="sources-heading"
+                  className="font-serif text-xl sm:text-2xl font-medium text-[#091A14]"
+                >
+                  Fonti e riferimenti
+                </h2>
+                <ol className="space-y-3">
+                  {validSources.map((source, idx) => (
+                    <li
+                      key={source.id}
+                      className="p-4 rounded-lg bg-[#E8E5D7] border border-[#D4D0C0] space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#42594C]">
+                        <span className="font-mono font-semibold text-[#1D4936] tabular-nums">
+                          [{idx + 1}]
+                        </span>
+                        <span className="font-medium text-[#1D4936]">
+                          {SOURCE_TYPE_LABELS[source.sourceType]}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">{source.year}</span>
+                      </div>
+
+                      <p className="font-serif text-base font-medium text-[#091A14] leading-snug">
+                        {source.title}
+                      </p>
+
+                      <p className="text-xs sm:text-sm text-[#253D31]">
+                        {source.authors ? `${source.authors} — ` : ''}
+                        {source.institutionOrJournal}
+                        {source.doi ? ` · DOI: ${source.doi}` : ''}
+                      </p>
+
+                      <a
+                        href={source.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#1D4936] hover:text-[#091A14] underline underline-offset-4"
+                      >
+                        <span>Consulta la fonte originale</span>
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
 
             {/* Spazio finale: una domanda aperta ai lettori */}
             <section
@@ -317,7 +401,7 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
                         value={authorName}
                         onChange={(e) => setAuthorName(e.target.value)}
                         placeholder="Es. Giulia R."
-                        className="w-full px-3 py-2 text-sm bg-[#F1EFE5] border border-[#C8C3B2] rounded-md text-[#091A14] placeholder:text-[#65796D] focus:outline-none focus:border-[#1D4936]"
+                        className="w-full min-h-[44px] px-3 py-2 text-sm bg-[#F1EFE5] border border-[#C8C3B2] rounded-md text-[#091A14] placeholder:text-[#65796D] focus:outline-none focus:border-[#1D4936]"
                       />
                     </div>
                     <div>
@@ -333,7 +417,7 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
                         placeholder="Es. Firenze"
-                        className="w-full px-3 py-2 text-sm bg-[#F1EFE5] border border-[#C8C3B2] rounded-md text-[#091A14] placeholder:text-[#65796D] focus:outline-none focus:border-[#1D4936]"
+                        className="w-full min-h-[44px] px-3 py-2 text-sm bg-[#F1EFE5] border border-[#C8C3B2] rounded-md text-[#091A14] placeholder:text-[#65796D] focus:outline-none focus:border-[#1D4936]"
                       />
                     </div>
                   </div>
@@ -362,7 +446,7 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#F1EFE5] bg-[#10291F] rounded-md hover:bg-[#1D4936] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10291F]"
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-medium text-[#F1EFE5] bg-[#10291F] rounded-md hover:bg-[#1D4936] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10291F]"
                     >
                       <Send className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Aggiungi al taccuino</span>
