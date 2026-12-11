@@ -1,0 +1,6 @@
+{
+  "name": "Dove stiamo andando?",
+  "description": "Un taccuino curioso su scienza, robot, IA e natura: cosa sta cambiando davvero intorno a noi?",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
