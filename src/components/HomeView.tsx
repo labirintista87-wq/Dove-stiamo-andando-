@@ -56,6 +56,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const didInitScrollRef = useRef(false);
   const [scrollEdges, setScrollEdges] = useState({ left: false, right: false });
 
   const allCategoryTabs: ('Tutti' | ThemeCategory)[] = [
@@ -68,26 +69,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
     if (!el) return;
     const hasOverflow = el.scrollWidth > el.clientWidth + 2;
     setScrollEdges({
-      left: hasOverflow && el.scrollLeft > 4,
+      left: hasOverflow && el.scrollLeft > 12,
       right: hasOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
     });
   }, []);
 
   useEffect(() => {
+    const el = tablistRef.current;
+    if (!didInitScrollRef.current) {
+      didInitScrollRef.current = true;
+      if (el && selectedTheme === 'Tutti') {
+        el.scrollLeft = 0;
+      }
+    }
     updateScrollEdges();
     window.addEventListener('resize', updateScrollEdges);
 
     let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && tablistRef.current) {
+    if (typeof ResizeObserver !== 'undefined' && el) {
       observer = new ResizeObserver(updateScrollEdges);
-      observer.observe(tablistRef.current);
+      observer.observe(el);
     }
 
     return () => {
       window.removeEventListener('resize', updateScrollEdges);
       observer?.disconnect();
     };
-  }, [updateScrollEdges]);
+  }, [updateScrollEdges, selectedTheme]);
 
   const featuredArticle = articles.find((a) => a.featured) || articles[0];
   const catalogArticles = articles.filter((a) => a.id !== featuredArticle.id);
@@ -103,10 +111,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
     buttonEl?: HTMLButtonElement | null
   ) => {
     setSelectedTheme(theme);
+    if (theme === 'Tutti' && tablistRef.current) {
+      tablistRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+      return;
+    }
     if (buttonEl) {
       buttonEl.scrollIntoView({
         behavior: 'smooth',
-        inline: 'center',
+        inline: 'nearest',
         block: 'nearest',
       });
     }
@@ -375,50 +387,47 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         {/* Horizontal scroll strip on mobile, compact centered bar on desktop */}
         <div className="space-y-1.5">
-          <div className="relative lg:flex lg:justify-center">
-            {scrollEdges.left && (
-              <div
-                aria-hidden="true"
-                className="lg:hidden pointer-events-none absolute inset-y-0 -left-4 w-8 z-10 bg-gradient-to-r from-[#091A14] via-[#091A14]/85 to-transparent"
-              />
-            )}
+          <div className="flex items-center lg:justify-center">
+            <div className="relative flex-1 min-w-0 lg:flex-none lg:w-fit">
+              {scrollEdges.left && (
+                <div
+                  aria-hidden="true"
+                  className="lg:hidden pointer-events-none absolute inset-y-0 left-0 w-2 z-10 bg-gradient-to-r from-[#091A14]/70 to-transparent"
+                />
+              )}
 
-            {scrollEdges.right && (
-              <div
-                aria-hidden="true"
-                className="lg:hidden pointer-events-none absolute inset-y-0 -right-4 w-12 z-10 bg-gradient-to-l from-[#091A14] via-[#091A14]/90 to-transparent flex items-center justify-end pr-1"
-              >
-                <span className="w-6 h-6 rounded-full bg-[#10291F]/95 border border-[#1D4936] flex items-center justify-center text-[#C1A16B] shadow-sm">
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            )}
+              {scrollEdges.right && (
+                <div
+                  aria-hidden="true"
+                  className="lg:hidden pointer-events-none absolute inset-y-0 right-0 w-2 z-10 bg-gradient-to-l from-[#091A14]/70 to-transparent"
+                />
+              )}
 
-            <div
-              ref={tablistRef}
-              role="tablist"
-              aria-label="Categorie del portale"
-              onScroll={updateScrollEdges}
-              className="-mx-4 px-4 pr-12 sm:mx-0 sm:px-0 sm:pr-10 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x snap-x snap-mandatory py-1 lg:w-fit lg:overflow-visible lg:p-1.5 lg:bg-[#10291F] lg:border lg:border-[#1D4936] lg:rounded-xl"
-            >
-              <button
-                ref={(el) => {
-                  tabButtonRefs.current[0] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selectedTheme === 'Tutti'}
-                tabIndex={selectedTheme === 'Tutti' ? 0 : -1}
-                onKeyDown={(e) => handleCategoryTabKeyDown(e, 0)}
-                onClick={(e) => handleSelectCategoryTab('Tutti', e.currentTarget)}
-                className={`inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] text-xs font-medium rounded-lg border transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27AEB4] ${
-                  selectedTheme === 'Tutti'
-                    ? 'bg-[#F3EFE6] border-[#F3EFE6] text-[#171B20] font-semibold'
-                    : 'bg-[#222830] lg:bg-[#2A313B]/60 border-[#303943] text-[#E7E4DC] hover:bg-[#303943] hover:text-[#F8F7F2]'
-                }`}
+              <div
+                ref={tablistRef}
+                role="tablist"
+                aria-label="Categorie del portale"
+                onScroll={updateScrollEdges}
+                className="w-full px-2 py-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x lg:w-fit lg:overflow-visible lg:p-1.5 lg:bg-[#10291F] lg:border lg:border-[#1D4936] lg:rounded-xl"
               >
-                Tutte
-              </button>
+                <button
+                  ref={(el) => {
+                    tabButtonRefs.current[0] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedTheme === 'Tutti'}
+                  tabIndex={selectedTheme === 'Tutti' ? 0 : -1}
+                  onKeyDown={(e) => handleCategoryTabKeyDown(e, 0)}
+                  onClick={(e) => handleSelectCategoryTab('Tutti', e.currentTarget)}
+                  className={`inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] text-xs font-medium rounded-lg border transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27AEB4] ${
+                    selectedTheme === 'Tutti'
+                      ? 'bg-[#F3EFE6] border-[#F3EFE6] text-[#171B20] font-semibold'
+                      : 'bg-[#222830] lg:bg-[#2A313B]/60 border-[#303943] text-[#E7E4DC] hover:bg-[#303943] hover:text-[#F8F7F2]'
+                  }`}
+                >
+                  Tutte
+                </button>
 
               {CATEGORY_ORDER.map((category, idx) => {
                 const tabIndexPosition = idx + 1;
@@ -452,7 +461,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       borderColor: isSelected ? '#F8F7F2' : `${style.hex}99`,
                       color: isSelected ? selectedTextColor : '#F8F7F2',
                     }}
-                    className={`inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] text-xs rounded-lg border transition-all whitespace-nowrap shrink-0 snap-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F7F2] ${
+                    className={`inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] text-xs rounded-lg border transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F8F7F2] ${
                       isSelected
                         ? 'font-semibold shadow-sm'
                         : 'font-medium hover:brightness-110'
@@ -462,7 +471,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </button>
                 );
               })}
+              </div>
             </div>
+
+            {scrollEdges.right && (
+              <span
+                aria-hidden="true"
+                className="lg:hidden shrink-0 pl-1.5 text-[#C1A16B] flex items-center justify-center"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            )}
           </div>
 
           {(scrollEdges.left || scrollEdges.right) && (
